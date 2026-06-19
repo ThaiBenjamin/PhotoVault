@@ -146,3 +146,24 @@ cd agent && .venv/Scripts/python -m pytest -q
 - Adding photos: log into the **vault** account in the Immich app, enable Backup.
 - If you rotate the vault **API key**, update `IMMICH_API_KEY` in `.env` and
   `docker compose -f docker-compose.agent.yml up -d search-agent`.
+
+## Troubleshooting
+
+**Search "loads forever" / semantic search times out.** Most likely the ML
+worker is wedged (it stops answering even its own `/ping`, so immich-server logs
+`Machine learning request … failed for all URLs`). Fix:
+```powershell
+docker restart immich-machine-learning
+# verify: docker exec immich-machine-learning python3 -c "import urllib.request; print(urllib.request.urlopen('http://localhost:3003/ping',timeout=5).read())"
+```
+Mitigations now in place (this is a CPU-only box): the ML container **preloads the
+CLIP text encoder at startup** and keeps models warm
+(`MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL`, `MACHINE_LEARNING_MODEL_TTL=86400` in
+`docker-compose.immich.yml`); the agent uses generous timeouts
+(`OLLAMA_TIMEOUT_S=120`, `IMMICH_TIMEOUT_S=60`) so a cold model load on the first
+query doesn't fail. Typical warm latency: date/person ~3s, semantic ~3s cold /
+<1s warm; the very first NL query after a full restart can take longer while
+Ollama loads the 5.5GB model into RAM.
+
+**"Invalid user token" / spurious "no album.read access" in the web UI.** A stale
+browser session (e.g. after a DB change). Log out and back in.

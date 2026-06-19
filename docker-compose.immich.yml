@@ -64,6 +64,11 @@ services:
       - ${ML_MODEL_CACHE}:/cache
     env_file:
       - .env
+    environment:
+      # CPU box: preload the CLIP text encoder at startup and keep models warm so
+      # semantic search is fast and doesn't stall loading on the first query.
+      MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL: ViT-B-32__openai
+      MACHINE_LEARNING_MODEL_TTL: "86400"
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true

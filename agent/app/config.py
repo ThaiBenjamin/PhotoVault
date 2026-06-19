@@ -18,14 +18,18 @@ class Settings(BaseSettings):
     # --- Ollama (local LLM, parsing only) ---
     ollama_base_url: str = "http://ollama:11434"
     ollama_model: str = "qwen2.5:7b"
-    ollama_timeout_s: float = 30.0
+    # Generous: CPU inference must survive a cold model load (5.5GB into RAM) on
+    # the first query. Override with OLLAMA_TIMEOUT_S.
+    ollama_timeout_s: float = 120.0
     # Low, deterministic temperature keeps intent parsing stable (CLAUDE.md §5.3).
     ollama_temperature: float = 0.1
 
     # --- Immich (the photo brain; READ-ONLY, search-scoped key) ---
     immich_api_url: str = "http://immich-server:2283/api"
     immich_api_key: str = ""
-    immich_timeout_s: float = 20.0
+    # Generous: allow Immich's CLIP model to cold-load on the first semantic
+    # search. Override with IMMICH_TIMEOUT_S.
+    immich_timeout_s: float = 60.0
     # Public base URL used only to build browser deep links shown in results.
     immich_public_url: str = "http://localhost:2283"
 
