@@ -51,6 +51,9 @@ services:
     networks:
       - photovault
       - immich-db
+      # Also reachable by the egress-blocked agent on the isolated network.
+      # immich-server still has egress via the other networks.
+      - backend-isolated
 
   immich-machine-learning:
     container_name: immich-machine-learning
@@ -132,3 +135,5 @@ networks:
   immich-db:
     driver: bridge
     internal: false  # ML needs egress for one-time model downloads; see ops/sandbox.md
+  backend-isolated:
+    external: true   # create once: docker network create --internal backend-isolated

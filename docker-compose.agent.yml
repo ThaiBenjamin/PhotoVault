@@ -26,8 +26,10 @@ services:
       - no-new-privileges:true
     # NOT published. Reachable only by the agent on the internal network.
     mem_limit: 10g
+    # Egress-blocked (§6.3): only on the internal network, so no outbound
+    # internet. The model is already pulled; Ollama needs no internet to serve.
     networks:
-      - photovault
+      - backend-isolated
     # For NVIDIA GPU acceleration, uncomment (requires nvidia-container-toolkit):
     # deploy:
     #   resources:
@@ -72,8 +74,10 @@ services:
       retries: 5
     mem_limit: 1g
     # NOT published directly — reached via the UI proxy only.
+    # Egress-blocked (§6.3): only on the internal network. It talks to Ollama and
+    # immich-server (both on this network) and has no route to the internet.
     networks:
-      - photovault
+      - backend-isolated
 
   ui:
     container_name: photovault-ui
@@ -91,10 +95,14 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 256m
-    # On the LAN-facing edge AND the backend (to reach the agent).
+    # On the LAN-facing edge (publishes 8080, has egress) AND the isolated
+    # backend (to proxy /api to the egress-blocked agent).
     networks:
       - photovault
+      - backend-isolated
 
 networks:
   photovault:
-    external: true   # create once: docker network create photovault
+    external: true          # create once: docker network create photovault
+  backend-isolated:
+    external: true          # create once: docker network create --internal backend-isolated
