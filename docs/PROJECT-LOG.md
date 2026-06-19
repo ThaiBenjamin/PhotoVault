@@ -78,7 +78,23 @@ The vault account login password is held by the user, not in any file.
 - Agent read-only enforced at two layers: endpoint allow-list in code (unit-tested
   `DisallowedEndpointError`) **and** a scoped key.
 
-### Phase 6 — backups: **deferred** until NAS hardware (commit `149c834`, `ops/backup.md`).
+### Phase 6 — backups: **tooling implemented** (two-drive, awaiting drives)
+- Plan confirmed with the user: **Drive A = live photos** (`UPLOAD_LOCATION` points
+  at it), **Drive B = backup** copies. A *backup* (point-in-time copy), not RAID/
+  mirror — survives a dead drive **and** deletion/corruption/ransomware.
+- Implemented Windows/Docker-Desktop scripts that read paths/creds from `.env`:
+  - `ops/backup.ps1` — `pg_dumpall` (consistent; dumped inside the container and
+    `docker cp`-ed out to avoid PowerShell stream mangling) + `robocopy /MIR` of the
+    library + copy of `.env`; prunes DB dumps older than `-KeepDays` (default 30).
+  - `ops/restore.ps1` — restores DB (`-DbDump`) and/or library (`-LibrarySrc`);
+    DESTRUCTIVE, gated behind `-Confirm`.
+  - `ops/schedule-backup.ps1` — registers a nightly Scheduled Task (elevated).
+- `ops/backup.md` rewritten as the live Windows runbook with an "I just added the
+  drives" quick start. **Still pending:** point at real drives + run the first
+  backup + record a tested restore (the final §11 Definition-of-Done item).
+- Guidance captured: keep `DB_DATA_LOCATION` on the SSD (not the big HDD); prefer
+  internal SATA/NVMe over external USB for the live library/DB; two drives in one
+  box is still one location → add a 3rd off-site copy for true 3-2-1.
 
 ### Immich 1.124.2 → 2.7.5 upgrade (commit `033b71c`)
 - The Immich **2.x mobile app refuses 1.x servers** ("app major version not

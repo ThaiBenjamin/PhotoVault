@@ -34,7 +34,7 @@ Browser ─▶ Search UI ─▶ NL Search Agent ─┬─▶ Ollama (parse query
 docker-compose*.yml      Immich stack + agent/Ollama/UI stack (+ top-level include)
 agent/                   FastAPI NL Search Agent (parser, dates, people, read-only Immich client)
 ui/                      Minimal Vite + React search page
-ops/                     firewall · sandbox · models · backup runbooks + open-lan-ports.ps1
+ops/                     firewall · sandbox · models · backup runbook + scripts (backup/restore/schedule) + open-lan-ports.ps1
 docs/                    setup · search examples · PROJECT-LOG · sharing-and-users
 ```
 
@@ -68,8 +68,10 @@ cd agent && python -m venv .venv && .venv/Scripts/python -m pip install -e ".[de
 person/date/semantic/combined; agent + Ollama egress-blocked; read-only key proven
 at key + code layers). **Multi-user:** running the single shared **vault** account
 model (everyone uploads/searches one pool); per-uploader-delete fan-out model is
-designed but not built. **Deferred:** Phase 6 backups (until NAS hardware). Full
-history in `docs/PROJECT-LOG.md`. 48 unit tests pass.
+designed but not built. **Phase 6 backups:** two-drive backup tooling implemented
+(`ops/backup.ps1` · `restore.ps1` · `schedule-backup.ps1`, see `ops/backup.md`) —
+ready to point at drives; a restore test is still pending. Full history in
+`docs/PROJECT-LOG.md`. 48 unit tests pass.
 
 ## Principles
 

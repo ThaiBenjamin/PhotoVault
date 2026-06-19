@@ -192,6 +192,14 @@ docker compose -f docker-compose.immich.yml up -d
 powershell -ExecutionPolicy Bypass -File ops\open-lan-ports.ps1
 ```
 
+**Back up to a second drive** (DB dump + photo mirror + `.env`; full guide in
+`ops/backup.md`):
+```powershell
+powershell -ExecutionPolicy Bypass -File ops\backup.ps1 -Dest E:\PhotoVaultBackup
+# automate nightly (elevated, once):
+powershell -ExecutionPolicy Bypass -File ops\schedule-backup.ps1 -Dest E:\PhotoVaultBackup
+```
+
 ---
 
 ## 6. Logs
