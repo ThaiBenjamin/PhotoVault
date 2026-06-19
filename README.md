@@ -26,7 +26,8 @@ Browser ─▶ Search UI ─▶ NL Search Agent ─┬─▶ Ollama (parse query
 **Docs:** `CLAUDE.md` (original spec) · `docs/setup.md` (bring-up) ·
 `docs/RUNBOOK.md` (start/stop/recover — every command) ·
 `docs/PROJECT-LOG.md` (everything done + current state) ·
-`docs/sharing-and-users.md` (multi-user model).
+`docs/sharing-and-users.md` (multi-user model) ·
+`docs/storage-planning.md` (drive sizing: one drive for photos + one for backup).
 
 ## Layout
 
