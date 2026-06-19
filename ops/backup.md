@@ -1,5 +1,10 @@
 # Backups — 3-2-1 runbook (CLAUDE.md §11, Phase 6)
 
+> **Status: DEFERRED until NAS hardware is acquired.** On the current laptop
+> demo there is no production library to protect yet. When you move to real
+> hardware (TrueNAS/Ubuntu), implement this runbook and record a tested restore
+> in the table at the bottom — that's the final Definition-of-Done item.
+
 **3-2-1:** 3 copies of the data, on 2 different media, with 1 off-site. A backup
 you have never restored is a hope, not a backup — test the restore.
 
