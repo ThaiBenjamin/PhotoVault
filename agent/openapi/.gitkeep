@@ -1,0 +1,4 @@
+# Drop the pinned Immich OpenAPI spec here and generate a client from it:
+#   curl -s http://localhost:2283/api/spec-json -o agent/openapi/immich.json
+# Treat the generated client as the source of truth for request/response shapes
+# (CLAUDE.md §5.2). immich.json is git-ignored; this file just keeps the dir.

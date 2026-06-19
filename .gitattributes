@@ -1,0 +1,14 @@
+# Normalize line endings: store text as LF in the repo, check out native.
+* text=auto eol=lf
+
+# Shell scripts and configs must stay LF even on Windows checkouts.
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Treat these as binary (no EOL munging / diffing).
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.webp binary

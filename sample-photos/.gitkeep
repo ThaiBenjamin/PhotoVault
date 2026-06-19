@@ -1,0 +1,5 @@
+# External read-only library mount point (EXTERNAL_LIB_LOCATION).
+# Left empty on purpose — you're uploading via the Immich UI, which stores files
+# under ./library (UPLOAD_LOCATION). If you later want to index an existing
+# on-disk library read-only, point EXTERNAL_LIB_LOCATION here (or elsewhere) and
+# add it as an External Library in Immich.

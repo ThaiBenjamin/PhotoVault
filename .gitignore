@@ -1,0 +1,45 @@
+# --- Secrets / env (NEVER commit real secrets) ---
+.env
+*.env
+!.env.example
+agent/secrets/
+**/secrets/
+
+# --- Photo / data volumes (never commit user data) ---
+library/
+postgres/
+upload/
+model-cache/
+ollama/
+# Keep the sample-photos dir but never commit photos dropped into it.
+sample-photos/*
+!sample-photos/.gitkeep
+
+# --- Generated API client / spec snapshots ---
+agent/openapi/*.json
+!agent/openapi/.gitkeep
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# --- Node / UI ---
+node_modules/
+ui/dist/
+ui/.vite/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log

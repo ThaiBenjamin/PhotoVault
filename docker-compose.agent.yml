@@ -1,0 +1,100 @@
+# =============================================================================
+# PhotoVault — Agent stack (Ollama + NL Search Agent + search UI)
+# -----------------------------------------------------------------------------
+# Attaches to the shared external `photovault` network so the agent can reach
+# `immich-server` by name. Ollama is NOT published (only the agent talks to it).
+# Only the UI is published to the LAN (UI_PORT). The agent API is reached by the
+# browser *through* the UI's nginx proxy, so the Immich API key stays server-side.
+#
+# Egress: in production (Phase 5) block outbound internet for `ollama` and
+# `search-agent`. The simplest switch is to make `photovault` an internal
+# network AFTER you've pulled the Ollama model. See ops/sandbox.md & firewall.md.
+# =============================================================================
+
+name: photovault-agent
+
+services:
+  ollama:
+    container_name: ollama
+    image: ollama/ollama:0.5.7
+    volumes:
+      - ./ollama:/root/.ollama
+    environment:
+      OLLAMA_KEEP_ALIVE: "30m"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # NOT published. Reachable only by the agent on the internal network.
+    mem_limit: 10g
+    networks:
+      - photovault
+    # For NVIDIA GPU acceleration, uncomment (requires nvidia-container-toolkit):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  search-agent:
+    container_name: search-agent
+    build:
+      context: ./agent
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL}
+      OLLAMA_MODEL: ${OLLAMA_MODEL}
+      IMMICH_API_URL: ${IMMICH_API_URL}
+      IMMICH_API_KEY: ${IMMICH_API_KEY}
+      IMMICH_PUBLIC_URL: ${IMMICH_PUBLIC_URL}
+      AGENT_MIN_CONFIDENCE: ${AGENT_MIN_CONFIDENCE}
+      AGENT_HEMISPHERE: ${AGENT_HEMISPHERE}
+      AGENT_LOG_LEVEL: ${AGENT_LOG_LEVEL}
+    depends_on:
+      - ollama
+    restart: unless-stopped
+    # --- Container hardening (§6.2 / §6.3) ---
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen('http://localhost:8000/api/health'); "]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    mem_limit: 1g
+    # NOT published directly — reached via the UI proxy only.
+    networks:
+      - photovault
+
+  ui:
+    container_name: photovault-ui
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    environment:
+      # nginx template substitutes these at startup (see ui/nginx.conf.template).
+      AGENT_UPSTREAM: "http://search-agent:8000"
+    ports:
+      - "${UI_PORT:-8080}:80"
+    depends_on:
+      - search-agent
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    # On the LAN-facing edge AND the backend (to reach the agent).
+    networks:
+      - photovault
+
+networks:
+  photovault:
+    external: true   # create once: docker network create photovault

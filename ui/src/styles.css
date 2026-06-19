@@ -1,0 +1,89 @@
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --fg: #e8eaed;
+  --muted: #9aa0aa;
+  --accent: #4f8cff;
+  --warn: #f0b429;
+  --error: #ff6b6b;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+
+.page { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+header h1 { margin: 0; font-size: 1.8rem; }
+.tagline { color: var(--muted); margin: 0.25rem 0 1.5rem; }
+
+.searchbar { display: flex; gap: 0.5rem; }
+.searchbar input {
+  flex: 1;
+  padding: 0.85rem 1rem;
+  font-size: 1rem;
+  border-radius: 10px;
+  border: 1px solid #2a2f3a;
+  background: var(--panel);
+  color: var(--fg);
+}
+.searchbar input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+.searchbar button {
+  padding: 0 1.4rem;
+  font-size: 1rem;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+}
+.searchbar button:disabled { opacity: 0.6; cursor: progress; }
+
+.examples { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.9rem 0 1.5rem; }
+.chip {
+  background: var(--panel);
+  border: 1px solid #2a2f3a;
+  color: var(--muted);
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.chip:hover { color: var(--fg); border-color: var(--accent); }
+
+.banner { padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1rem; }
+.banner.info { background: #16233a; color: #cfe0ff; }
+.banner.warn { background: #2c2410; color: var(--warn); }
+.banner.error { background: #2c1414; color: var(--error); }
+
+.candidates { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; color: var(--muted); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+.card {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .date {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.72rem;
+  background: linear-gradient(transparent, rgba(0,0,0,0.7));
+}
+
+footer { margin-top: 3rem; text-align: center; color: var(--muted); }

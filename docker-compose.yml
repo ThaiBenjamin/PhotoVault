@@ -1,0 +1,16 @@
+# =============================================================================
+# PhotoVault — top-level orchestration.
+# Convenience entrypoint that brings up BOTH stacks together:
+#   docker compose up -d
+#
+# You can still run them independently (as CLAUDE.md §10 documents):
+#   docker compose -f docker-compose.immich.yml up -d
+#   docker compose -f docker-compose.agent.yml  up -d
+#
+# Either way, create the shared network once first:
+#   docker network create photovault
+# =============================================================================
+
+include:
+  - docker-compose.immich.yml
+  - docker-compose.agent.yml
