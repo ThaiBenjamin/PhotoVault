@@ -20,6 +20,13 @@ Applied in the compose files:
 > root FS on `immich-server` (it writes thumbnails/uploads). Harden what's safe,
 > document the rest, and isolate the stack at the network/VM boundary.
 
+> Valkey/Redis hardening gotcha (learned the hard way): `cap_drop: ALL` breaks the
+> image entrypoint's `setpriv` (needs CAP_SETUID/SETGID). Fix = run as the
+> `valkey`/`redis` user directly so it never drops privs. Also, under a read-only
+> root FS Valkey can't persist and write-protects itself ("MISCONF"), blocking
+> uploads — so we disable persistence (`--save "" --appendonly no`) + a writable
+> `tmpfs /data`. It's a cache/queue, so no persistence is needed. See the compose.
+
 ## 2. The AI-agent sandbox (the part people forget — §6.3)
 
 - **Read-only, search-scoped Immich key.** Create it in Immich
@@ -40,32 +47,30 @@ cd agent && pytest tests/test_immich_client.py -q
 # *before* any network call — independent of the API key's scope.
 ```
 
-## 3. Egress blocking (no internet for agent + Ollama)
+## 3. Egress blocking (no internet for agent + Ollama) — IMPLEMENTED
 
-Models download once; lock egress down afterward.
+Models download once; lock egress down afterward. **How it's wired here:** a
+dedicated **`backend-isolated`** network created with `--internal` (no gateway to
+the internet). `ollama` and `search-agent` attach to it **only**, so they have no
+egress, while still reaching each other and `immich-server` (which is also on it)
+by name. `immich-server` keeps egress via its other networks; the UI keeps its
+published 8080 via the `photovault` edge network.
 
-1. Bring everything up, finish indexing, and `ollama pull ${OLLAMA_MODEL}`.
-2. Then cut internet for the backend. Simplest: recreate the shared network as
-   **internal** so containers on it cannot reach the internet:
+```bash
+docker network create --internal backend-isolated   # one-time
+# ollama + search-agent: networks: [backend-isolated]      (only)
+# immich-server:         networks: [photovault, immich-db, backend-isolated]
+# ui:                    networks: [photovault, backend-isolated]
+```
 
-   ```bash
-   docker compose down
-   docker network rm photovault
-   docker network create --internal photovault
-   docker compose up -d
-   ```
-
-   (Immich keeps working offline; Ollama serves the already-pulled model.)
-
-   Alternatively keep `photovault` normal and block egress at the host firewall
-   for the agent/ollama container IPs.
+Pull the Ollama model **before** isolating (`docker exec ollama ollama pull …`).
 
 ### Prove there's no egress (acceptance criterion §11)
 
 ```bash
-# Should FAIL / time out:
-docker exec search-agent python -c "import urllib.request; urllib.request.urlopen('https://example.com', timeout=5)"
-docker exec ollama wget -T 5 -q -O- https://example.com
+# Both should report BLOCKED (no route to the internet):
+docker exec search-agent python -c "import socket; s=socket.socket(); s.settimeout(5); print('OPEN(BAD)' if s.connect_ex(('1.1.1.1',443))==0 else 'BLOCKED(OK)')"
+docker exec ollama bash -c "timeout 5 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null && echo OPEN(BAD) || echo BLOCKED(OK)"
 ```
 
 ## 4. Outer boundary + dev sandbox (§6.4)

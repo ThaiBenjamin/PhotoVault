@@ -4,6 +4,10 @@
 > This project is a **local-first, sandboxed** photo NAS with a natural-language
 > AI search layer. Inspired by the UGREEN AI NAS (iDX6011 Pro) but built entirely
 > from open-source parts that the user owns and controls.
+>
+> **This is the original design spec. For what was actually built and the live
+> configuration (Immich version, networks, accounts, deviations), see
+> `docs/PROJECT-LOG.md`; for the multi-user model see `docs/sharing-and-users.md`.**
 
 ---
 

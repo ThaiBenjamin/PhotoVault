@@ -23,7 +23,9 @@ Browser ─▶ Search UI ─▶ NL Search Agent ─┬─▶ Ollama (parse query
  (LAN/Tailscale)        (read-only key)   └─▶ Immich (faces + CLIP + dates) ─▶ photos (:ro)
 ```
 
-See `CLAUDE.md` for the full spec and `docs/setup.md` to bring it up.
+**Docs:** `CLAUDE.md` (original spec) · `docs/setup.md` (bring-up) ·
+`docs/PROJECT-LOG.md` (everything done + current state) ·
+`docs/sharing-and-users.md` (multi-user model).
 
 ## Layout
 
@@ -31,25 +33,25 @@ See `CLAUDE.md` for the full spec and `docs/setup.md` to bring it up.
 docker-compose*.yml      Immich stack + agent/Ollama/UI stack (+ top-level include)
 agent/                   FastAPI NL Search Agent (parser, dates, people, read-only Immich client)
 ui/                      Minimal Vite + React search page
-ops/                     firewall · sandbox · models · backup runbooks (the §6 security model)
-docs/                    setup + search examples
+ops/                     firewall · sandbox · models · backup runbooks + open-lan-ports.ps1
+docs/                    setup · search examples · PROJECT-LOG · sharing-and-users
 ```
 
-## Quick start (development)
+## Quick start
 
 ```bash
-cp .env.example .env          # then edit: DB_PASSWORD, EXTERNAL_LIB_LOCATION, IMMICH_VERSION…
+cp .env.example .env          # then edit: DB_PASSWORD, IMMICH_API_KEY, TZ…
 docker network create photovault
+docker network create --internal backend-isolated   # Phase-5 egress isolation
 
-# Phase 1: Immich
+# Immich (server + ML + VectorChord Postgres + Valkey)
 docker compose -f docker-compose.immich.yml up -d
-# → open http://localhost:2283, create admin, add the read-only external library,
-#   let face/smart-search jobs run, and verify search in the UI first.
+# → http://localhost:2283, create admin, upload photos, let Jobs index them
 
-# Phase 3: agent + Ollama + UI (after creating a read-only Immich API key)
+# Agent + Ollama + UI (after putting a read-only Immich API key in .env)
 docker compose -f docker-compose.agent.yml up -d
 docker exec -it ollama ollama pull qwen2.5:7b
-# → open http://localhost:8080
+# → http://localhost:8080
 ```
 
 Run the agent tests (all local, no services needed):
@@ -60,11 +62,13 @@ cd agent && python -m venv .venv && .venv/Scripts/python -m pip install -e ".[de
 
 ## Status
 
-Scaffold complete and unit-tested (48 passing): NL parsing, deterministic date
-resolution, fuzzy person resolution, the read-only endpoint allow-list, search
-orchestration with fail-closed clarification, thumbnail-proxying API, and the UI.
-**Not yet done on real hardware:** standing up Immich, ingesting a library, model
-pull, and the Phase 5 lock-down. Follow `docs/setup.md`.
+**Running** on a Windows laptop (Docker Desktop): Immich **v2.7.5**, Ollama
+`qwen2.5:7b`, the NL agent, and the UI. Phases 1–5 complete (NL search verified
+person/date/semantic/combined; agent + Ollama egress-blocked; read-only key proven
+at key + code layers). **Multi-user:** running the single shared **vault** account
+model (everyone uploads/searches one pool); per-uploader-delete fan-out model is
+designed but not built. **Deferred:** Phase 6 backups (until NAS hardware). Full
+history in `docs/PROJECT-LOG.md`. 48 unit tests pass.
 
 ## Principles
 

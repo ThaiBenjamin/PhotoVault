@@ -3,6 +3,10 @@
 These map to the acceptance criteria (CLAUDE.md §11). The agent parses the query
 into intent, resolves people/dates locally, and calls Immich's search.
 
+> Verified live on **Immich v2.7.5**: person, date, semantic, and combined queries
+> return correct results. In the active **single-vault** sharing model the agent
+> searches the whole shared pool (see `docs/sharing-and-users.md`).
+
 ## Must-have queries
 
 | Query | Parsed intent (approx) | Immich call | Expected |

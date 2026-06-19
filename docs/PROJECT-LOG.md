@@ -1,0 +1,148 @@
+# PhotoVault — Project Log & Current State
+
+A running record of what was built and decided, plus the live configuration.
+Newest section last. For the original design spec see `CLAUDE.md`; for the
+multi-user/sharing decision see `docs/sharing-and-users.md`.
+
+---
+
+## Current state (authoritative)
+
+**Stack:** Immich **v2.7.5** + Ollama (`qwen2.5:7b`) + FastAPI NL Search Agent +
+Vite/React UI, all in Docker on a Windows 11 laptop (Docker Desktop, Linux engine).
+
+**Services & images (pinned):**
+| Service | Image |
+|---|---|
+| immich-server / immich-machine-learning | `ghcr.io/immich-app/immich-server:v2.7.5` (and `-machine-learning`) |
+| database | `ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0` (digest-pinned) |
+| redis | `docker.io/valkey/valkey:9` (Valkey; persistence disabled, non-root, read-only FS) |
+| ollama | `ollama/ollama:0.5.7` |
+| search-agent | built from `agent/` (rootless, read-only FS, cap_drop ALL) |
+| ui | built from `ui/` (nginx) |
+
+**Networks (`docker network create` once):**
+- `photovault` — shared edge/service bridge (immich-server, ui).
+- `immich-db` — internal: Postgres, Valkey, ML, immich-server.
+- `backend-isolated` — **internal (no internet)**: ollama, search-agent, immich-server, ui.
+  This is the Phase-5 egress block: ollama + search-agent attach ONLY here, so
+  they have no route to the internet. Create with `--internal`.
+
+**Access:**
+- Search UI: `http://localhost:8080` (LAN: `http://192.168.50.173:8080`)
+- Immich: `http://localhost:2283` (LAN: `http://192.168.50.173:2283`)
+- Host LAN IP: `192.168.50.173` (Wi-Fi `ogbtnet`, set to Private profile).
+
+**Accounts (Immich):**
+- `25bthai52@gmail.com` — **admin** (server administration only; photo library emptied).
+- `vault@photovault.local` — **non-admin "Family Vault"** = the shared photo pool
+  everyone logs into. Password is user-managed (not stored here).
+
+**Sharing model (ACTIVE): single shared "vault" account.** Everyone logs into the
+vault to upload/view/search one common pool. The agent searches the vault via its
+read-only API key. Rationale + the proven Immich constraints are in
+`docs/sharing-and-users.md`. The alternative (separate accounts + agent fan-out)
+is designed but **not built**; `git tag checkpoint-pre-sharing` marks the state
+before any sharing work.
+
+**Secrets (git-ignored, in `.env`):** `DB_PASSWORD`, `IMMICH_API_KEY` (the vault's
+read-only key, perms: `asset.read`, `asset.view`, `person.read`, `album.read`).
+The vault account login password is held by the user, not in any file.
+
+---
+
+## Build timeline
+
+### Phases 1–4 — core build (commit `e9701f7`)
+- Scaffolded the full repo per `CLAUDE.md`: two compose stacks, the FastAPI agent
+  (parser → deterministic dates → fuzzy people → read-only Immich client), the UI,
+  `ops/` + `docs/` runbooks. **48 unit tests pass.**
+- Brought up Immich (originally pinned **v1.124.2**), uploaded photos via the UI,
+  let face + smart-search indexing run, verified person/date/semantic search.
+- Wired the agent to a read-only Immich key; verified NL search end-to-end
+  (person, date, semantic, combined) against the live OpenAPI spec.
+
+**Fixes during bring-up:**
+- **Redis crash-loop (exit 127):** `cap_drop: ALL` broke the entrypoint's
+  `setpriv`. Fixed by running as the redis user directly.
+- **Uploads failing (MISCONF):** Redis couldn't persist RDB → write-protected
+  itself. Fixed by disabling persistence (`--save "" --appendonly no`) + a
+  writable `tmpfs /data` (it's a cache/queue, no persistence needed).
+
+### Phase 5 — hardening (commit `238b4a0`)
+- Added the **`backend-isolated` internal network**; moved ollama + search-agent
+  onto it only → **no internet egress** (proven: TCP to 1.1.1.1:443 blocked from
+  both; NL search still works internally).
+- Confirmed only UI (8080) and Immich (2283) are published; DB/Redis/ML/Ollama/
+  agent are not LAN-reachable.
+- Agent read-only enforced at two layers: endpoint allow-list in code (unit-tested
+  `DisallowedEndpointError`) **and** a scoped key.
+
+### Phase 6 — backups: **deferred** until NAS hardware (commit `149c834`, `ops/backup.md`).
+
+### Immich 1.124.2 → 2.7.5 upgrade (commit `033b71c`)
+- The Immich **2.x mobile app refuses 1.x servers** ("app major version not
+  compatible"). Upgraded across a major version, which also changed the DB engine
+  (**pgvecto.rs → VectorChord**) and **redis → Valkey**.
+- Done as a **clean reinstall** (DB + managed `./library` wiped — only throwaway
+  test data existed). Re-created admin, re-uploaded, re-indexed.
+- Re-verified the agent's client endpoints against the **v2.7.5 OpenAPI spec** —
+  unchanged, no code edits needed.
+- Gotcha logged: a DB wipe invalidates the API key **and** browser session tokens
+  → "Invalid user token" / spurious "no album.read access"; fix is log out/in.
+
+### LAN phone access (commit `033b71c`)
+- Phones couldn't reach the server: Windows Firewall blocked inbound, and the
+  Wi-Fi was on the **Public** profile.
+- Fix: set the home Wi-Fi to **Private** + inbound allow rules for TCP **2283** and
+  **8080** on the Private profile. Helper script: `ops/open-lan-ports.ps1`
+  (run elevated; idempotent).
+
+### Multi-user / sharing investigation & decision
+- Requirement: a single shared pool where everyone uploads/views/searches
+  everything, but can **delete only their own** uploads.
+- **Proven on the live server (not assumed):**
+  - A shared-album member's search returns **0** of other members' photos
+    (`albumIds` only narrows your *own* assets). → Search is owner-scoped.
+  - The **admin key's** search of 898 of its own photos **excluded** a 2nd user's
+    uploaded asset; admin also can't GET another user's asset/thumbnail (HTTP 400).
+    → Even admin cannot see/search other accounts' photo content.
+- Conclusion: "search the whole pool" + "delete-only-your-own" cannot both come
+  from vanilla Immich. Chosen: **single shared vault account** (simple, true pool;
+  Trash = 30-day recovery softens shared-delete). Fan-out alternative deferred.
+
+### Cleanup
+- Created the non-admin **`vault`** account; minted its read-only key; pointed the
+  agent at it; verified pooled NL search returns vault uploads.
+- Verified **Trash enabled** (30 days).
+- Deleted the empty leftover account **`BenjaminPhone`** (`25bthai7777@…`).
+- **Emptied the admin account's photo library** (798 assets deleted; admin now
+  shows 0 images/videos). Vault pool untouched. (Verify/empty admin Trash in the
+  UI if you want the space back / to confirm recoverability.)
+
+---
+
+## How to operate (quick reference)
+
+```bash
+# Start (Docker Desktop running):
+docker network create photovault                    # if missing
+docker network create --internal backend-isolated   # if missing
+docker network create immich-db                      # (created by compose; ok)
+docker compose -f docker-compose.immich.yml up -d
+docker compose -f docker-compose.agent.yml up -d
+
+# Stop (keeps data):
+docker compose -f docker-compose.agent.yml down
+docker compose -f docker-compose.immich.yml down
+
+# Logs / tests:
+docker compose logs -f search-agent
+cd agent && .venv/Scripts/python -m pytest -q
+```
+
+- First NL query after the stack is idle may need one retry while Ollama loads the
+  model into RAM (warm for 30 min).
+- Adding photos: log into the **vault** account in the Immich app, enable Backup.
+- If you rotate the vault **API key**, update `IMMICH_API_KEY` in `.env` and
+  `docker compose -f docker-compose.agent.yml up -d search-agent`.

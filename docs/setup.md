@@ -16,17 +16,21 @@ point `EXTERNAL_LIB_LOCATION` at a **sample/copy** of your photos during dev.
 cp .env.example .env
 # Edit .env:
 #  - DB_PASSWORD: pwgen -s 40 1   (A-Za-z0-9 only)
-#  - EXTERNAL_LIB_LOCATION: path to your (sample) library
-#  - IMMICH_VERSION: pin a specific release (verify image tags, see below)
+#  - IMMICH_API_KEY: a read-only key (created later, in step 3)
+#  - IMMICH_VERSION: a specific release (currently v2.7.5; verify image tags below)
 #  - TZ, AGENT_HEMISPHERE
-docker network create photovault     # shared network used by both stacks
+#  - EXTERNAL_LIB_LOCATION: only if indexing an existing on-disk library read-only;
+#    not needed if everyone uploads via the app/UI.
+docker network create photovault                    # shared edge/service network
+docker network create --internal backend-isolated   # Phase-5 egress isolation (no internet)
 ```
 
-> **Verify Immich image tags.** Open the official `docker-compose.yml` for the
-> exact `IMMICH_VERSION` you pinned and confirm the `immich-server`,
-> `immich-machine-learning`, `redis`, and `database` image tags match. Immich's
-> services drift across releases (CLAUDE.md §5.2). Adjust `docker-compose.immich.yml`
-> if needed.
+> **Verify Immich image tags for your version.** The compose is pinned to **v2.7.5**
+> (server/ML `:v2.7.5`, DB `ghcr.io/immich-app/postgres:14-vectorchord…`, redis =
+> `valkey/valkey:9`). If you bump `IMMICH_VERSION`, open the official
+> `docker-compose.yml` for that exact tag and re-confirm the **database** and
+> **redis/valkey** images — they change across major releases (we migrated
+> pgvecto.rs → VectorChord and redis → Valkey going 1.x → 2.x). CLAUDE.md §5.2.
 
 ## 1. Immich up (Phase 1)
 
@@ -39,9 +43,13 @@ Open `http://<host>:2283` on the LAN, create the admin user.
 
 ## 2. Ingest + verify the core use cases (Phase 2)
 
-1. In Immich: **Administration → External Libraries**, add `/mnt/external`
-   (the read-only mount). Let face-recognition + smart-search jobs run
-   (**Administration → Jobs**). Initial indexing is the heavy, one-time step.
+1. Get photos in, either way:
+   - **Upload via the app/UI** (what this deployment uses) — drag onto the web UI,
+     or back up from the Immich mobile app; or
+   - **External library** (read-only originals): **Administration → External
+     Libraries**, add `/mnt/external` (the `:ro` mount).
+   Then let face-recognition + smart-search jobs run (**Administration → Jobs**).
+   Initial indexing is the heavy, one-time step.
 2. **Manually verify in the Immich UI** before building the agent:
    - Name a person ("Ben") once, then find all their photos.
    - Filter by a date.
@@ -51,12 +59,16 @@ Open `http://<host>:2283` on the LAN, create the admin user.
 
 ## 3. NL Search Agent (Phase 3)
 
-1. Create a **read-only, search-scoped API key** in Immich
-   (Account → API Keys). Put it in `.env` as `IMMICH_API_KEY`.
-2. (Optional but recommended) snapshot the OpenAPI spec and treat a generated
-   client as the source of truth for API shapes:
+1. Create a **read-only API key** in Immich (Account → API Keys). On v2.x the
+   New API Key dialog has a **permissions** list — tick only `asset.read`,
+   `asset.view`, `person.read`, `album.read`. Put the key in `.env` as
+   `IMMICH_API_KEY`. (You can also mint one via the API; see `docs/PROJECT-LOG.md`.)
+2. (Optional) snapshot the OpenAPI spec to verify client shapes. **Note:** v2.x
+   does **not** serve `/api/spec-json` at runtime — pull it from GitHub for your
+   pinned tag:
    ```bash
-   curl -s http://localhost:2283/api/spec-json -o agent/openapi/immich.json
+   curl -s https://raw.githubusercontent.com/immich-app/immich/${IMMICH_VERSION}/open-api/immich-openapi-specs.json \
+     -o agent/openapi/immich.json
    ```
 3. Bring up Ollama + agent + UI, then pull the model:
    ```bash
@@ -90,14 +102,25 @@ and proxies `/api` to the agent. For UI dev with hot reload:
 cd ui && npm install && npm run dev      # http://localhost:5173, proxies /api -> :8000
 ```
 
-## 5. Harden & sandbox (Phase 5)
+## 5. Harden & sandbox (Phase 5) — done in this deployment
 
-Apply `ops/firewall.md` and `ops/sandbox.md` in full, then **re-test** that
-search still works after lock-down. Block egress only *after* model downloads.
+- Ollama + search-agent are on the **`backend-isolated`** internal network only →
+  no internet egress (proven). immich-server keeps egress via its other networks.
+- Apply `ops/firewall.md` and `ops/sandbox.md` in full, then **re-test** search
+  after lock-down. Pull the Ollama model *before* isolating.
 
-## 6. Backups (Phase 6)
+## 6. Phone & multi-user access
 
-Follow `ops/backup.md` and test a restore once.
+- **LAN phones:** allow inbound 2283/8080 through the host firewall — on Windows
+  run `ops/open-lan-ports.ps1` (elevated). Then use `http://<host-LAN-IP>:2283`.
+- **Away from home:** Tailscale (no port forwarding) — `ops/firewall.md`.
+- **Multiple users / shared pool:** see `docs/sharing-and-users.md` (this
+  deployment uses a single shared **vault** account).
+
+## 7. Backups (Phase 6)
+
+Deferred until NAS hardware. Follow `ops/backup.md` and test a restore once you're
+on real hardware.
 
 ## Common commands
 
