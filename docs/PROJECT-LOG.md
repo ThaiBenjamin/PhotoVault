@@ -14,7 +14,8 @@ Vite/React UI, all in Docker on a Windows 11 laptop (Docker Desktop, Linux engin
 **Services & images (pinned):**
 | Service | Image |
 |---|---|
-| immich-server / immich-machine-learning | `ghcr.io/immich-app/immich-server:v2.7.5` (and `-machine-learning`) |
+| immich-server | `ghcr.io/immich-app/immich-server:v2.7.5` |
+| immich-machine-learning | `ghcr.io/immich-app/immich-machine-learning:v2.7.5-cuda` (**GPU/CUDA**) |
 | database | `ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0` (digest-pinned) |
 | redis | `docker.io/valkey/valkey:9` (Valkey; persistence disabled, non-root, read-only FS) |
 | ollama | `ollama/ollama:0.5.7` |
@@ -77,6 +78,22 @@ The vault account login password is held by the user, not in any file.
   agent are not LAN-reachable.
 - Agent read-only enforced at two layers: endpoint allow-list in code (unit-tested
   `DisallowedEndpointError`) **and** a scoped key.
+
+### GPU acceleration for Immich ML (enabled)
+- Host has an **NVIDIA RTX 5070 Ti (16 GB, Blackwell/sm_120)**, driver 595; Docker
+  Desktop already exposes the `nvidia` container runtime via WSL2 (no extra host
+  toolkit needed).
+- Switched `immich-machine-learning` to `ghcr.io/immich-app/immich-machine-learning:v2.7.5-cuda`
+  and added a `deploy.resources.reservations.devices` GPU reservation in
+  `docker-compose.immich.yml`. **Verified live:** GPU visible inside the container
+  (`nvidia-smi` shows the 5070 Ti with the preloaded CLIP model resident) and ML
+  logs `Setting execution providers to ['CUDAExecutionProvider', 'CPUExecutionProvider']`.
+  End-to-end semantic search returns HTTP 200. The benign `Memcpy nodes` perf
+  warning aside, Blackwell works on the prebuilt CUDA image.
+- **Ollama stays on CPU on purpose** — it only does light JSON parsing; warm ~3s.
+  Known papercut: the first search after a restart can 504 at the UI proxy while
+  Ollama cold-loads its 5.5 GB model; retry once warm. Revert-to-CPU steps for ML
+  are in `ops/models.md`.
 
 ### Phase 6 — backups: **tooling implemented** (two-drive, awaiting drives)
 - Plan confirmed with the user: **Drive A = live photos** (`UPLOAD_LOCATION` points

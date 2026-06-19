@@ -63,8 +63,9 @@ cd agent && python -m venv .venv && .venv/Scripts/python -m pip install -e ".[de
 
 ## Status
 
-**Running** on a Windows laptop (Docker Desktop): Immich **v2.7.5**, Ollama
-`qwen2.5:7b`, the NL agent, and the UI. Phases 1–5 complete (NL search verified
+**Running** on a Windows desktop (Docker Desktop): Immich **v2.7.5** with
+**GPU-accelerated ML** (NVIDIA RTX 5070 Ti, CUDA image), Ollama `qwen2.5:7b`
+(CPU — light JSON parsing), the NL agent, and the UI. Phases 1–5 complete (NL search verified
 person/date/semantic/combined; agent + Ollama egress-blocked; read-only key proven
 at key + code layers). **Multi-user:** running the single shared **vault** account
 model (everyone uploads/searches one pool); per-uploader-delete fan-out model is

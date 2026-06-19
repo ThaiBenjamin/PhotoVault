@@ -98,6 +98,10 @@ $body = @{ query = "outdoor pictures" } | ConvertTo-Json
 
 # Is the Ollama model loaded?
 docker exec ollama ollama ps
+
+# Is Immich ML using the GPU? (should list the RTX card + CUDAExecutionProvider)
+docker exec immich-machine-learning nvidia-smi --query-gpu=name,memory.used --format=csv
+docker logs immich-machine-learning --tail 40 | Select-String CUDAExecutionProvider
 ```
 
 ---

@@ -57,21 +57,33 @@ services:
 
   immich-machine-learning:
     container_name: immich-machine-learning
-    # For NVIDIA CUDA acceleration, switch the tag to the -cuda variant and add
-    # the `deploy.resources.reservations.devices` GPU block (see ops/models.md).
-    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION}
+    # NVIDIA CUDA-accelerated ML (faces + CLIP). The GPU does the heavy initial
+    # indexing in a fraction of CPU time and keeps semantic search fast.
+    # To revert to CPU-only: drop the `-cuda` suffix below AND remove the `deploy:`
+    # GPU block. (CUDA image must support your GPU arch — RTX 50-series = Blackwell
+    # / sm_120; verify the container starts on the GPU, see ops/models.md.)
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION}-cuda
     volumes:
       - ${ML_MODEL_CACHE}:/cache
     env_file:
       - .env
     environment:
-      # CPU box: preload the CLIP text encoder at startup and keep models warm so
-      # semantic search is fast and doesn't stall loading on the first query.
+      # Preload the CLIP text encoder at startup and keep models warm so semantic
+      # search is fast and doesn't stall loading on the first query.
       MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL: ViT-B-32__openai
       MACHINE_LEARNING_MODEL_TTL: "86400"
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    # Pass the NVIDIA GPU into the container (requires the nvidia container runtime,
+    # which Docker Desktop exposes via WSL2). count:1 = use the first GPU.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
     healthcheck:
       disable: false
     mem_limit: 4g
