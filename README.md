@@ -1,4 +1,13 @@
-# PhotoVault — local AI photo-search NAS
+# 📸 PhotoVault — local AI photo-search NAS
+
+![Immich](https://img.shields.io/badge/Immich-v2.7.5-4250AF)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-qwen2.5%3A7b-000000?logo=ollama&logoColor=white)
+![React](https://img.shields.io/badge/React-Vite-61DAFB?logo=react&logoColor=black)
+![Local-first](https://img.shields.io/badge/Local--first-No%20Cloud-2ea44f)
+![Tests](https://img.shields.io/badge/tests-48%20passing-success)
 
 Ask for your photos in plain English — *"photos of Ben at the beach last summer"* —
 and get matches back from a private library. **No cloud, no third-party API, no
